@@ -1,0 +1,20 @@
+# Публикует dist/PBO-Pult.exe как релиз при пуше тега v*.
+# Запускается только от тегов, которые может создать владелец репозитория.
+name: publish
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Сборка ${GITHUB_REF_NAME}"
+          [ -f dist/NOTES.md ] && notes="$(cat dist/NOTES.md)"
+          gh release create "$GITHUB_REF_NAME" dist/PBO-Pult.exe --title "PBO Пульт ${GITHUB_REF_NAME#v}" --notes "$notes"
