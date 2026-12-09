@@ -1,9 +1,11 @@
-# Публикует dist/PBO-Pult.exe как релиз при пуше тега v*.
-# Запускается только от тегов, которые может создать владелец репозитория.
+# Публикует dist/PBO-Pult.exe как релиз v<dist/VERSION>, когда в main меняется папка dist.
+# Пушить в main может только владелец репозитория.
 name: publish
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["dist/**"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -15,6 +17,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="Сборка ${GITHUB_REF_NAME}"
-          [ -f dist/NOTES.md ] && notes="$(cat dist/NOTES.md)"
-          gh release create "$GITHUB_REF_NAME" dist/PBO-Pult.exe --title "PBO Пульт ${GITHUB_REF_NAME#v}" --notes "$notes"
+          ver="v$(tr -d ' \r\n' < dist/VERSION)"
+          if gh release view "$ver" >/dev/null 2>&1; then
+            echo "Релиз $ver уже есть — обновляю файл"
+            gh release upload "$ver" dist/PBO-Pult.exe --clobber
+          else
+            notes="Сборка $ver"
+            [ -f dist/NOTES.md ] && notes="$(cat dist/NOTES.md)"
+            gh release create "$ver" dist/PBO-Pult.exe --target "$GITHUB_SHA" --title "PBO Пульт ${ver#v}" --notes "$notes"
+          fi
