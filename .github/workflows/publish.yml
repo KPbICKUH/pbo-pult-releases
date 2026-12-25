@@ -18,11 +18,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver="v$(tr -d ' \r\n' < dist/VERSION)"
+          # dist/CHANNEL: beta — сначала только тестерам (предварительный релиз), stable или нет файла — всем
+          ch="stable"; [ -f dist/CHANNEL ] && ch="$(tr -d ' \r\n' < dist/CHANNEL)"
           if gh release view "$ver" >/dev/null 2>&1; then
-            echo "Релиз $ver уже есть — обновляю файл"
+            echo "Релиз $ver уже есть — обновляю файл и канал ($ch)"
             gh release upload "$ver" dist/PBO-Pult.exe --clobber
+            if [ "$ch" = "beta" ]; then
+              gh release edit "$ver" --prerelease=true
+            else
+              gh release edit "$ver" --prerelease=false --latest --title "PBO Пульт ${ver#v}"
+            fi
           else
             notes="Сборка $ver"
             [ -f dist/NOTES.md ] && notes="$(cat dist/NOTES.md)"
-            gh release create "$ver" dist/PBO-Pult.exe --target "$GITHUB_SHA" --title "PBO Пульт ${ver#v}" --notes "$notes"
+            if [ "$ch" = "beta" ]; then
+              gh release create "$ver" dist/PBO-Pult.exe --target "$GITHUB_SHA" --title "PBO Пульт ${ver#v} (тестерам)" --notes "$notes" --prerelease
+            else
+              gh release create "$ver" dist/PBO-Pult.exe --target "$GITHUB_SHA" --title "PBO Пульт ${ver#v}" --notes "$notes" --latest
+            fi
           fi
